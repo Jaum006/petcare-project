@@ -1,19 +1,20 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { cores, espacamento, fontes, raios } from '@/theme';
+import { espacamento, fontes, raios, useTema } from '@/theme';
 
 import { Icone, type NomeIcone } from './Icone';
 
 type TipoAviso = 'erro' | 'alerta' | 'info';
 
-const APARENCIA: Record<TipoAviso, { fundo: string; texto: string; icone: NomeIcone }> = {
-  erro: { fundo: cores.perigoClara, texto: cores.perigoTexto, icone: 'alert-circle-outline' },
-  alerta: { fundo: cores.alertaClara, texto: cores.alertaTexto, icone: 'warning-outline' },
-  info: { fundo: cores.primariaClara, texto: cores.primariaEscura, icone: 'information-circle-outline' },
-};
 
 /** Caixa de mensagem (erro, alerta ou informação), anunciada pelo leitor de tela quando aparece. */
 export function Aviso({ tipo, mensagem }: { tipo: TipoAviso; mensagem: string }) {
+  const { cores } = useTema();
+  const APARENCIA: Record<TipoAviso, { fundo: string; texto: string; icone: NomeIcone }> = {
+    erro: { fundo: cores.perigoClara, texto: cores.perigoTexto, icone: 'alert-circle-outline' },
+    alerta: { fundo: cores.alertaClara, texto: cores.alertaTexto, icone: 'warning-outline' },
+    info: { fundo: cores.primariaClara, texto: cores.primariaEscura, icone: 'information-circle-outline' },
+  };
   const aparencia = APARENCIA[tipo];
   return (
     <View

@@ -1,125 +1,48 @@
-# PetCare — App mobile (View)
+# PetCare App
 
-App do PetCare para pet shops e clínicas veterinárias, feito com **React Native + Expo + TypeScript**.
-É a camada **View** da arquitetura MVC do projeto; a API (Controller + Model) fica na pasta `../api`.
-A especificação completa (modelo de dados, regras de negócio, contrato da API e sincronização) está em
-`../docs/especificacao-tecnica.md`.
+Aplicativo React Native com Expo Router. A API precisa estar acessível para o primeiro login e para sincronizar as operações guardadas no SQLite.
 
-## Pré-requisitos
+## Executar
 
-- **Node.js** 20 ou superior (testado com Node 24) e npm.
-- Celular Android ou iPhone com o app **Expo Go** instalado (Play Store / App Store).
-- **Celular e computador na mesma rede Wi-Fi.**
-- A API do PetCare rodando no computador (veja `../api/README.md`). Ela escuta na porta `3333`.
+1. Instale as dependências com `npm ci`.
+2. Copie `.env.example` para `.env` e atribua a `EXPO_PUBLIC_API_URL` a URL da API, incluindo `/api`. Para uso local no aparelho, utilize o IPv4 do computador.
+3. Execute `npm start` e abra o QR code no Expo Go compatível com o SDK do projeto. Reinicie com `npm start -- --clear` depois de alterar as variáveis.
 
-## Como rodar
+Use o [README principal](../README.md) para as contas de demonstração e o [roteiro](../docs/roteiro-testes.md) para validar os fluxos.
 
-1. Instale as dependências:
+## Fluxos e funcionamento offline
 
-   ```bash
-   npm install
-   ```
+- Busque, filtre ou ordene **tutores e pets**. A Recepção altera os registros e o Veterinário consulta. O detalhe do tutor mostra os pets ativos. As fotos são comprimidas localmente antes de entrar na fila.
+- A Recepção encontra **Veterinários** em **Mais** e vincula uma conta pelo cadastro profissional. A criação e o vínculo de contas exigem conexão.
+- Na **agenda**, a Recepção agenda e cancela. O Veterinário visualiza a própria agenda e informa diagnóstico e tratamento. O agendamento pendente só é confirmado após sincronização. Quando o horário já estiver ocupado, abra o registro recusado e escolha outro.
+- Cada conta tem seu próprio SQLite. O logout preserva as pendências daquela conta. Ao atualizar uma instalação que ainda tem a sessão anterior, o app migra os registros legados de tutores preservando as operações pendentes.
+- A sincronização roda na abertura do app, no retorno da conexão, ao salvar, e pelo botão **Sincronizar agora**. O app acompanha o tema do aparelho.
 
-2. Crie o arquivo `.env` a partir do exemplo:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   Edite o `.env` e troque o IP pelo **IP do seu computador na rede local**:
-
-   ```
-   EXPO_PUBLIC_API_URL=http://192.168.0.10:3333/api
-   ```
-
-   - Windows: rode `ipconfig` e use o "Endereço IPv4" do adaptador Wi-Fi.
-   - Linux/macOS: rode `ip addr` ou `ifconfig`.
-   - **Não use `localhost`**: no celular, `localhost` é o próprio celular, não o computador.
-   - Para conferir, abra `http://SEU_IP:3333/api/health` no navegador do celular; deve aparecer `{"status":"ok"}`.
-   - Se a API não responder pelo IP, libere a porta 3333 no firewall do Windows.
-
-3. Inicie o app:
-
-   ```bash
-   npx expo start
-   ```
-
-4. Abra o **Expo Go** no celular e leia o QR code que aparece no terminal
-   (no iPhone, leia com a câmera).
-
-Sempre que alterar o `.env`, pare o servidor e rode `npx expo start --clear`.
-
-### Se o QR code não conectar
-
-Redes de faculdade ou empresa às vezes bloqueiam a comunicação entre aparelhos. Use o modo túnel:
+## Qualidade
 
 ```bash
-npx expo start --tunnel
+npm run typecheck
+npm run lint
+npm test
+npx expo-doctor
+npx expo export --platform all
 ```
 
-Observação: o túnel resolve a conexão do **app** com o computador, mas o app ainda precisa alcançar a
-**API** pelo endereço do `.env`. Se o celular não alcançar o IP do computador, publique a API
-ou use um roteador/hotspot próprio.
+## Instalar a versão de avaliação
 
-### Usuários de teste
+Para Android, configure a URL HTTPS da API no ambiente de build EAS e use o perfil `preview` de [eas.json](eas.json). Ele gera um APK. A assinatura e a associação ao projeto EAS usam a conta da equipe.
 
-O seed da API cria dois usuários (senha `petcare123`):
-
-| E-mail | Perfil |
-|---|---|
-| recepcao@petcare.com | Recepção (pode cadastrar, editar e excluir tutores) |
-| veterinario@petcare.com | Veterinário (somente consulta) |
-
-## Como funciona o modo offline
-
-O app é **offline-first** (requisitos R5/R6):
-
-1. Toda gravação (novo tutor, edição, exclusão) vai **primeiro para o SQLite do celular**, marcada como
-   *pendente*. Por isso o app funciona mesmo sem internet.
-2. A **sincronização** acontece ao abrir o app, quando a conexão volta, ao puxar a lista de tutores para
-   baixo, depois de cada gravação e no botão **"Sincronizar agora"** (telas Início e Mais):
-   - **Envio**: cada registro pendente é enviado à API (`PUT` para incluir/alterar, `DELETE` para excluir).
-   - **Recebimento**: o app busca na API o que mudou desde a última sincronização.
-3. Se a API recusar uma inclusão ou alteração por regra de negócio (ex.: CPF já cadastrado),
-   o tutor aparece com o selo **"Erro ao sincronizar"** e a mensagem da API na tela de detalhes.
-   Basta corrigir e salvar novamente para reenviar. Se recusar uma **exclusão** (ex.: tutor com pets
-   vinculados), o tutor volta a aparecer normalmente e o app mostra o alerta **"Exclusão não realizada"** com o motivo.
-   Alterações pendentes de um usuário da Recepção só são enviadas enquanto alguém da Recepção estiver conectado.
-4. Sem conexão aparece a faixa **"Você está offline — as alterações serão enviadas quando a conexão voltar."**
-5. A sessão fica salva no celular (SecureStore); é possível abrir o app offline. Se o token expirar
-   (8 horas), o app pede login novamente — as pendências continuam guardadas.
-
-Limitação conhecida: em conflitos vale a **última gravação enviada** (*last write wins*).
-
-Para testar: ative o modo avião, cadastre um tutor (ele aparece como "Aguardando envio"),
-desative o modo avião e veja o selo sumir após a sincronização.
-
-## Estrutura de pastas
-
-```
-app/                 telas (Expo Router) — só exibem dados e chamam hooks/serviços
-  _layout.tsx        provedores (sessão, sincronização) e proteção de rotas
-  login.tsx          login
-  cadastro.tsx       cadastro de usuário
-  (tabs)/            abas: Início, Tutores, Pets, Consultas, Mais
-    tutores/         lista, detalhe, novo e editar tutor
-src/
-  components/        componentes visuais reutilizáveis (CampoTexto, Botao, EstadoVazio...)
-  contexts/          AuthContext (sessão) e SyncContext (estado da sincronização)
-  database/          conexão com o SQLite e migrações (PRAGMA user_version)
-  hooks/             estado das telas (lista de tutores, formulário, conexão)
-  repositories/      leitura/gravação no SQLite local (SQL fica só aqui)
-  services/          cliente HTTP, autenticação, sincronização, ViaCEP e regras do tutor
-  theme/             cores, espaçamentos e tamanhos de fonte
-  types/             tipos TypeScript (Tutor, Usuario)
-  validation/        esquemas Zod, validação de CPF e máscaras
+```bash
+npx eas-cli build --platform android --profile preview
 ```
 
-## Comandos úteis
+Para um APK de rede local, o Android SDK e o Java 21 precisam estar instalados. Em uma cópia de build com `.env` apontando para a rede privada, execute no PowerShell:
 
-| Comando | O que faz |
-|---|---|
-| `npx expo start` | inicia o servidor de desenvolvimento |
-| `npm run typecheck` | verifica os tipos TypeScript |
-| `npm run lint` | analisa o código com ESLint |
-| `npx expo-doctor` | verifica dependências e configuração do Expo |
+```powershell
+$env:PETCARE_PERMITIR_HTTP_LOCAL = '1'
+npx expo prebuild --platform android
+Set-Location android
+.\gradlew.bat :app:assembleRelease
+```
+
+O APK sai em `android/app/build/outputs/apk/release/`. A configuração local gerada pelo Expo usa a assinatura de desenvolvimento. Para iPhone, confirme primeiro a compatibilidade do Expo Go com o SDK ou prepare um build iOS assinado e distribua pela conta Apple da equipe.

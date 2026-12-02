@@ -81,7 +81,7 @@ function normalizar(texto: string): string {
  * O filtro e a ordenação são feitos aqui, e não no SQL, porque o SQLite não trata acentos:
  * "Ângela" ficaria depois de "Zeca" e a busca "joao" não encontraria "João".
  */
-export async function listarTutores(busca = ''): Promise<TutorLocal[]> {
+export async function listarTutores(busca = '', ordem: 'nome' | 'recentes' = 'nome'): Promise<TutorLocal[]> {
   const banco = await obterBanco();
   const linhas = await banco.getAllAsync<LinhaTutor>('SELECT * FROM tutores WHERE excluido_em IS NULL');
   const tutores = linhas.map(linhaParaTutor);
@@ -98,11 +98,9 @@ export async function listarTutores(busca = ''): Promise<TutorLocal[]> {
       )
     : tutores;
 
-  return encontrados.sort((a, b) => {
-    const nomeA = normalizar(a.nome);
-    const nomeB = normalizar(b.nome);
-    return nomeA < nomeB ? -1 : nomeA > nomeB ? 1 : 0;
-  });
+  return encontrados.sort((a, b) => ordem === 'nome'
+    ? a.nome.localeCompare(b.nome, 'pt-BR')
+    : b.criadoEm.localeCompare(a.criadoEm) || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 export async function buscarTutorPorId(id: string): Promise<TutorLocal | null> {
@@ -244,9 +242,9 @@ export async function restaurarExclusaoRecusada(id: string, atualizadoEmEnviado:
 }
 
 /** Remove o registro do celular (usado depois que a API confirmou a exclusão). */
-export async function removerDefinitivamente(id: string): Promise<void> {
+export async function removerDefinitivamente(id: string, atualizadoEmEnviado: string): Promise<void> {
   const banco = await obterBanco();
-  await banco.runAsync('DELETE FROM tutores WHERE id = ?', [id]);
+  await banco.runAsync('DELETE FROM tutores WHERE id = ? AND atualizado_em = ?', [id, atualizadoEmEnviado]);
 }
 
 /**

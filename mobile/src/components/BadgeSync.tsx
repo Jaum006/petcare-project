@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { SyncStatus } from '@/types/tutor';
-import { cores, espacamento, fontes, raios } from '@/theme';
+import { espacamento, fontes, raios, useTema } from '@/theme';
 
 import { Icone } from './Icone';
 
@@ -13,6 +13,7 @@ export const TEXTO_STATUS_SYNC: Record<SyncStatus, string> = {
 
 /** Selo que mostra se o registro ainda não foi enviado ou se a API recusou o envio. */
 export function BadgeSync({ status }: { status: SyncStatus }) {
+  const { cores } = useTema();
   if (status === 'sincronizado') {
     return null;
   }

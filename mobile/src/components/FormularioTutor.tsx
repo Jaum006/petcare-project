@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 
 import { useFormularioTutor } from '@/hooks/useFormularioTutor';
 import type { TutorLocal } from '@/types/tutor';
-import { cores, espacamento, fontes } from '@/theme';
+import { espacamento, fontes, useTema, type Cores } from '@/theme';
 import { formatarCep, formatarCpf, formatarTelefone } from '@/validation/mascaras';
 
 import { Aviso } from './Aviso';
@@ -20,6 +20,8 @@ interface FormularioTutorProps {
 
 /** Formulário de tutor usado nas telas "Novo tutor" e "Editar tutor". */
 export function FormularioTutor({ tutor, aoSalvar, aoCancelar }: FormularioTutorProps) {
+  const { cores } = useTema();
+  const styles = criarEstilos(cores);
   const alturaCabecalho = useHeaderHeight();
   const { valores, erros, erroGeral, salvando, buscandoCep, avisoCep, alterarCampo, buscarCep, salvar } =
     useFormularioTutor(tutor);
@@ -176,30 +178,32 @@ export function FormularioTutor({ tutor, aoSalvar, aoCancelar }: FormularioTutor
   );
 }
 
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  conteudo: {
-    padding: espacamento.md,
-    paddingBottom: espacamento.xl,
-  },
-  linha: {
-    flexDirection: 'row',
-    gap: espacamento.sm,
-  },
-  colunaMenor: {
-    flex: 1,
-  },
-  colunaMaior: {
-    flex: 2,
-  },
-  legenda: {
-    fontSize: fontes.pequena,
-    color: cores.textoSecundario,
-    marginBottom: espacamento.md,
-  },
-  acoes: {
-    gap: espacamento.sm,
-  },
-});
+function criarEstilos(cores: Cores) {
+  return StyleSheet.create({
+    flex: {
+      flex: 1,
+    },
+    conteudo: {
+      padding: espacamento.md,
+      paddingBottom: espacamento.xl,
+    },
+    linha: {
+      flexDirection: 'row',
+      gap: espacamento.sm,
+    },
+    colunaMenor: {
+      flex: 1,
+    },
+    colunaMaior: {
+      flex: 2,
+    },
+    legenda: {
+      fontSize: fontes.pequena,
+      color: cores.textoSecundario,
+      marginBottom: espacamento.md,
+    },
+    acoes: {
+      gap: espacamento.sm,
+    },
+  });
+}

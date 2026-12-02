@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { env } from '../config/env';
 import { usuarioModel, type Usuario } from '../models/usuario.model';
+import { bloquearVeterinario, transacaoClinica } from '../models/clinica.model';
 import { ErroAplicacao } from '../utils/erros';
 import type { DadosCadastro, DadosLogin, Perfil } from '../validators/auth.validator';
 
@@ -17,6 +18,7 @@ export interface UsuarioPublico {
 export interface Sessao {
   token: string;
   usuario: UsuarioPublico;
+  expiraEm: string;
 }
 
 export interface ConteudoToken {
@@ -38,17 +40,29 @@ function gerarToken(usuario: UsuarioPublico): string {
 }
 
 export const authService = {
-  async cadastrar(dados: DadosCadastro): Promise<Sessao> {
+  async cadastrar(dados: DadosCadastro): Promise<UsuarioPublico> {
     const existente = await usuarioModel.buscarPorEmail(dados.email);
     if (existente) {
       throw new ErroAplicacao(409, 'EMAIL_DUPLICADO', 'Já existe um usuário com este e-mail.');
     }
 
     const senhaHash = await bcrypt.hash(dados.senha, RODADAS_BCRYPT);
-    const usuario = paraUsuarioPublico(
-      await usuarioModel.criar({ nome: dados.nome, email: dados.email, senhaHash, perfil: dados.perfil }),
-    );
-    return { token: gerarToken(usuario), usuario };
+    const credenciais = { nome: dados.nome, email: dados.email, senhaHash, perfil: dados.perfil };
+    if (dados.perfil === 'RECEPCAO') return paraUsuarioPublico(await usuarioModel.criar(credenciais));
+
+    const usuario = await transacaoClinica(async (tx) => {
+      await bloquearVeterinario(tx, dados.veterinarioId);
+      const profissional = await tx.veterinario.findFirst({
+        where: { id: dados.veterinarioId, crmv: dados.crmv, excluidoEm: null, ativo: true, usuarioId: null },
+      });
+      if (!profissional) {
+        throw new ErroAplicacao(409, 'VINCULO_INDISPONIVEL', 'Confira o CRMV e se o veterinário ativo está sem conta vinculada.');
+      }
+      const conta = await tx.usuario.create({ data: credenciais });
+      await tx.veterinario.update({ where: { id: profissional.id }, data: { usuarioId: conta.id } });
+      return conta;
+    });
+    return paraUsuarioPublico(usuario);
   },
 
   async entrar(dados: DadosLogin): Promise<Sessao> {
@@ -61,7 +75,9 @@ export const authService = {
     }
 
     const usuario = paraUsuarioPublico(registro);
-    return { token: gerarToken(usuario), usuario };
+    const token = gerarToken(usuario);
+    const expiraEm = (jwt.decode(token) as { exp: number }).exp;
+    return { token, usuario, expiraEm: new Date(expiraEm * 1000).toISOString() };
   },
 
   async obterUsuario(id: string): Promise<UsuarioPublico> {
@@ -73,7 +89,7 @@ export const authService = {
   },
 
   verificarToken(token: string): ConteudoToken {
-    const conteudo = jwt.verify(token, env.JWT_SECRET);
+    const conteudo = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
     if (typeof conteudo === 'string' || !conteudo.sub) {
       throw new ErroAplicacao(401, 'NAO_AUTENTICADO', 'Sessão inválida. Entre novamente.');
     }

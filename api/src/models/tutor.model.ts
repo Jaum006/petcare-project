@@ -1,5 +1,7 @@
 import type { Tutor } from '@prisma/client';
 import { prisma } from './prisma';
+import { bloquearTutor, transacaoClinica } from './clinica.model';
+import { ErroAplicacao } from '../utils/erros';
 
 export type { Tutor };
 
@@ -27,7 +29,7 @@ export const tutorModel = {
   /** Inclui excluídos: é o que permite ao app remover localmente o que foi excluído no servidor. */
   listarAlteradosDesde(data: Date): Promise<Tutor[]> {
     return prisma.tutor.findMany({
-      where: { atualizadoEm: { gt: data } },
+      where: { atualizadoEm: { gte: data } },
       orderBy: { atualizadoEm: 'asc' },
     });
   },
@@ -54,6 +56,12 @@ export const tutorModel = {
   },
 
   excluirLogicamente(id: string): Promise<Tutor> {
-    return prisma.tutor.update({ where: { id }, data: { excluidoEm: new Date() } });
+    return transacaoClinica(async (tx) => {
+      await bloquearTutor(tx, id);
+      if (await tx.pet.count({ where: { tutorId: id, excluidoEm: null } })) {
+        throw new ErroAplicacao(409, 'TUTOR_COM_PETS', 'Não é possível excluir: o tutor possui pets vinculados.');
+      }
+      return tx.tutor.update({ where: { id }, data: { excluidoEm: new Date() } });
+    });
   },
 };

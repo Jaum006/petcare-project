@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { cores, espacamento, fontes, raios } from '@/theme';
+import { espacamento, fontes, raios, useTema, type Cores } from '@/theme';
 
 import { Icone, type NomeIcone } from './Icone';
 
@@ -15,10 +15,12 @@ interface EstadoVazioProps {
 
 /** Mensagem centralizada para listas vazias e módulos ainda não disponíveis. */
 export function EstadoVazio({ icone, titulo, mensagem, children }: EstadoVazioProps) {
+  const { cores } = useTema();
+  const styles = criarEstilos(cores);
   return (
     <View style={styles.container}>
       <View style={styles.circulo}>
-        <Icone name={icone} size={44} color={cores.primaria} />
+        <Icone name={icone} size={44} color={cores.primariaTexto} />
       </View>
       <Text style={styles.titulo} accessibilityRole="header">
         {titulo}
@@ -29,33 +31,35 @@ export function EstadoVazio({ icone, titulo, mensagem, children }: EstadoVazioPr
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: espacamento.xl,
-    gap: espacamento.sm,
-  },
-  circulo: {
-    width: 88,
-    height: 88,
-    borderRadius: raios.redondo,
-    backgroundColor: cores.primariaClara,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: espacamento.sm,
-  },
-  titulo: {
-    fontSize: fontes.media,
-    fontWeight: '700',
-    color: cores.texto,
-    textAlign: 'center',
-  },
-  mensagem: {
-    fontSize: fontes.normal,
-    color: cores.textoSecundario,
-    textAlign: 'center',
-    marginBottom: espacamento.sm,
-  },
-});
+function criarEstilos(cores: Cores) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: espacamento.xl,
+      gap: espacamento.sm,
+    },
+    circulo: {
+      width: 88,
+      height: 88,
+      borderRadius: raios.redondo,
+      backgroundColor: cores.primariaClara,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: espacamento.sm,
+    },
+    titulo: {
+      fontSize: fontes.media,
+      fontWeight: '700',
+      color: cores.texto,
+      textAlign: 'center',
+    },
+    mensagem: {
+      fontSize: fontes.normal,
+      color: cores.textoSecundario,
+      textAlign: 'center',
+      marginBottom: espacamento.sm,
+    },
+  });
+}

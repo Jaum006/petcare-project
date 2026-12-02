@@ -4,20 +4,22 @@ import { ErroAplicacao } from '../utils/erros';
 import type { Perfil } from '../validators/auth.validator';
 
 /** Exige um token JWT válido no cabeçalho Authorization: Bearer <token>. */
-export function autenticar(req: Request, _res: Response, next: NextFunction): void {
+export async function autenticar(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const [tipo, token] = (req.headers.authorization ?? '').split(' ');
 
   if (tipo !== 'Bearer' || !token) {
     throw new ErroAplicacao(401, 'NAO_AUTENTICADO', 'Faça login para continuar.');
   }
 
+  let id: string;
   try {
-    const conteudo = authService.verificarToken(token);
-    req.usuario = { id: conteudo.sub, nome: conteudo.nome, perfil: conteudo.perfil };
+    id = authService.verificarToken(token).sub;
   } catch {
     throw new ErroAplicacao(401, 'NAO_AUTENTICADO', 'Sessão expirada ou inválida. Entre novamente.');
   }
 
+  const usuario = await authService.obterUsuario(id);
+  req.usuario = { id: usuario.id, nome: usuario.nome, perfil: usuario.perfil };
   next();
 }
 

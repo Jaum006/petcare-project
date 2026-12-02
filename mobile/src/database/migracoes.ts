@@ -37,6 +37,21 @@ const MIGRACOES: string[] = [
     valor TEXT
   );
   `,
+  `
+  CREATE TABLE registros_clinica (
+    entidade TEXT NOT NULL CHECK (entidade IN ('pets', 'veterinarios', 'consultas', 'historico')),
+    id TEXT NOT NULL,
+    dados TEXT NOT NULL,
+    excluido INTEGER NOT NULL DEFAULT 0,
+    sync_status TEXT NOT NULL CHECK (sync_status IN ('sincronizado', 'pendente', 'erro')),
+    sync_operacao TEXT CHECK (sync_operacao IN ('upsert', 'delete', 'cancelar', 'realizar')),
+    sync_erro TEXT,
+    revisao TEXT,
+    ordem INTEGER,
+    PRIMARY KEY (entidade, id)
+  );
+  CREATE INDEX idx_clinica_fila ON registros_clinica (entidade, sync_status, ordem);
+  `,
 ];
 
 export async function executarMigracoes(banco: SQLiteDatabase): Promise<void> {

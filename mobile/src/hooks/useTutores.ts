@@ -14,7 +14,7 @@ import type { TutorLocal } from '@/types/tutor';
  * da consulta anterior terminar, o React executa a limpeza do efeito e o resultado velho é ignorado.
  */
 
-export function useListaTutores(busca: string) {
+export function useListaTutores(busca: string, ordem: 'nome' | 'recentes' = 'nome') {
   const telaVisivel = useIsFocused();
   const { versaoDados } = useSincronizacao();
   const [tutores, setTutores] = useState<TutorLocal[]>([]);
@@ -25,7 +25,7 @@ export function useListaTutores(busca: string) {
       return;
     }
     let ignorar = false;
-    listarTutores(busca)
+    listarTutores(busca, ordem)
       .then((lista) => {
         if (!ignorar) {
           setTutores(lista);
@@ -44,7 +44,7 @@ export function useListaTutores(busca: string) {
     return () => {
       ignorar = true;
     };
-  }, [telaVisivel, busca, versaoDados]);
+  }, [telaVisivel, busca, ordem, versaoDados]);
 
   return { tutores, carregando };
 }
@@ -98,7 +98,7 @@ export function useTotalTutores(): number | null {
       if (!ignorar) {
         setTotal(quantidade);
       }
-    });
+    }).catch(() => { if (!ignorar) setTotal(null); });
     return () => {
       ignorar = true;
     };

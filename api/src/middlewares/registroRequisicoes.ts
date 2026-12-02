@@ -4,7 +4,7 @@ import type { NextFunction, Request, Response } from 'express';
 export function registrarRequisicoes(req: Request, res: Response, next: NextFunction): void {
   const inicio = Date.now();
   res.on('finish', () => {
-    console.log(`${req.method} ${req.originalUrl} → ${res.statusCode} (${Date.now() - inicio} ms)`);
+    console.log(`${req.method} ${req.baseUrl}${req.path} → ${res.statusCode} (${Date.now() - inicio} ms)`);
   });
   next();
 }

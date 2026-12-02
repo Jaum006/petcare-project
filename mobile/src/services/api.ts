@@ -84,6 +84,8 @@ export async function requisicao<T>(caminho: string, opcoes: OpcoesRequisicao = 
   }
 
   const cabecalhos: Record<string, string> = { Accept: 'application/json' };
+  const tokenRequisicao = tokenAtual;
+  if (autenticada && !tokenRequisicao) throw new ErroDeRede('Entre novamente para sincronizar.');
   if (corpo !== undefined) {
     cabecalhos['Content-Type'] = 'application/json';
   }
@@ -115,6 +117,10 @@ export async function requisicao<T>(caminho: string, opcoes: OpcoesRequisicao = 
   }
 
   const dados = texto ? lerJson(texto) : null;
+
+  if (autenticada && tokenRequisicao !== tokenAtual) {
+    throw new ErroDeRede('A sessão mudou durante a operação.');
+  }
 
   if (status >= 200 && status < 300) {
     return dados as T;

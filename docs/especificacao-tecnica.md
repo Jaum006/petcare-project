@@ -9,16 +9,16 @@ Documento de referência da equipe. Tudo o que o app (`mobile/`), a API (`api/`)
 | Arquitetura | MVC com front-end e API separados. **View** = app mobile; **Controller** e **Model** = API REST. Regras de negócio ficam em *services* (camada de serviço do Model). |
 | App (View) | React Native + Expo + TypeScript, Expo Router (navegação), expo-sqlite (persistência local), expo-secure-store (sessão), NetInfo (conectividade) |
 | API | Node.js + TypeScript + Express + Prisma + Zod, autenticação JWT, senhas com bcrypt |
-| Banco da API | SQLite em desenvolvimento; PostgreSQL no ambiente publicado (troca via `provider`/`DATABASE_URL` do Prisma) |
+| Banco da API | SQLite em desenvolvimento e PostgreSQL na publicação, com schemas e migrações separados |
 | Integração externa (R7) | ViaCEP — preenchimento automático de endereço do tutor pelo CEP |
-| Recurso nativo (R8) | Câmera/galeria para foto do pet (expo-image-picker) — Ciclo 2 |
+| Recurso nativo (R8) | Expo ImagePicker e ImageManipulator para câmera, galeria e compressão JPEG |
 | Offline (R5/R6) | O app grava primeiro no SQLite local (offline-first) e sincroniza com a API quando há conexão |
 
 ## 2. Perfis de usuário (R2)
 
 | Perfil | Código | Pode |
 |---|---|---|
-| Recepção | `RECEPCAO` | Cadastrar, editar e excluir tutores, pets e veterinários; agendar e cancelar consultas |
+| Recepção | `RECEPCAO` | Manter tutores, pets e veterinários, gerir contas de funcionários e agendar ou cancelar consultas |
 | Veterinário | `VETERINARIO` | Consultar tutores e pets (somente leitura); ver sua agenda; registrar o atendimento (marcar consulta como realizada) |
 
 ## 3. Modelo de dados
@@ -59,7 +59,7 @@ Os ids são UUID. Nas entidades sincronizáveis (Tutor, Pet, Veterinario, Consul
 | sexo | `M` \| `F` | obrigatório |
 | dataNascimento | data | opcional, **não pode ser futura** |
 | peso | decimal (kg) | opcional, > 0 |
-| fotoUri | texto | opcional (foto tirada com a câmera) |
+| fotoUri | texto | opcional, JPEG como data URI, máximo de 450.000 caracteres na API |
 | observacoes | texto | opcional |
 | criadoEm, atualizadoEm, excluidoEm | data/hora | |
 
@@ -69,7 +69,7 @@ Os ids são UUID. Nas entidades sincronizáveis (Tutor, Pet, Veterinario, Consul
 | id | UUID | PK |
 | usuarioId | UUID | FK → Usuario, opcional, único (liga o profissional ao seu login) |
 | nome | texto | obrigatório |
-| crmv | texto | obrigatório, **único** entre veterinários não excluídos (verificado no serviço, como o CPF) |
+| crmv | texto | obrigatório, UF e número (ex. `GO-12345`), **único** entre os registros não excluídos |
 | especialidade | texto | opcional |
 | telefone, email | texto | opcionais |
 | ativo | booleano | padrão verdadeiro |
@@ -112,7 +112,7 @@ Os ids são UUID. Nas entidades sincronizáveis (Tutor, Pet, Veterinario, Consul
 
 ## 5. Contrato da API REST
 
-Base: `/api`. JSON em todas as requisições e respostas. Rotas, exceto `/api/health`, `/api/auth/cadastro` e `/api/auth/login`, exigem `Authorization: Bearer <token>`.
+Base `/api`. As rotas públicas são `GET /health` e `POST /auth/login`. As demais exigem `Authorization: Bearer <token>`.
 
 ### Formato de erro
 ```json
@@ -125,20 +125,21 @@ Base: `/api`. JSON em todas as requisições e respostas. Rotas, exceto `/api/he
 | 401 | `NAO_AUTENTICADO`, `CREDENCIAIS_INVALIDAS` |
 | 403 | `SEM_PERMISSAO` |
 | 404 | `NAO_ENCONTRADO` |
-| 409 | `EMAIL_DUPLICADO`, `CPF_DUPLICADO`, `ID_DUPLICADO` (POST com id já existente), `TUTOR_COM_PETS` |
-| 500 | `ERRO_INTERNO` |
+| 409 | `EMAIL_DUPLICADO`, `CPF_DUPLICADO`, `CRMV_DUPLICADO`, `ID_DUPLICADO`, `TUTOR_COM_PETS`, `TUTOR_INATIVO`, `PET_INATIVO`, `VETERINARIO_INATIVO`, `VINCULO_INDISPONIVEL`, `REGISTRO_EXCLUIDO`, `CONSULTA_AGENDADA`, `CONSULTA_ENCERRADA`, `HORARIO_OCUPADO` |
+| 429 | `MUITAS_TENTATIVAS` |
+| 500 / 503 | `ERRO_INTERNO` / `TENTE_NOVAMENTE` |
 
 ### Saúde
-- `GET /api/health` → `200 { "status": "ok" }`
+- `GET /api/health` → `200 { "status": "ok" }` quando a API alcança o banco. Em caso de indisponibilidade do banco, retorna `503`.
 
 ### Autenticação
-- `POST /api/auth/cadastro` — body `{ nome, email, senha, perfil }` → `201 { token, usuario }`
-- `POST /api/auth/login` — body `{ email, senha }` → `200 { token, usuario }`
+- `POST /api/auth/cadastro` — Recepção. Corpo `{ nome, email, senha, perfil }` → `201 { usuario }`. Para Veterinário, também exige `veterinarioId` e `crmv` de um cadastro ativo sem vínculo.
+- `POST /api/auth/login` — corpo `{ email, senha }` → `200 { token, usuario, expiraEm }`
 - `GET /api/auth/me` → `200 { usuario }`
 
 `usuario` = `{ id, nome, email, perfil }`. O token JWT expira em 8 horas. Sem conexão, o app continua usando a sessão salva; quando volta a falar com a API e recebe `401`, pede novo login — os registros pendentes continuam no SQLite e são enviados depois.
 
-> Limitação conhecida (Ciclo 1): o cadastro é público e o próprio usuário escolhe o perfil. Evolução prevista: somente a Recepção cadastra novos veterinários, e o cadastro de veterinário exige CRMV.
+A primeira conta de Recepção é provisionada pelo seed local ou pelo comando `db:bootstrap` no ambiente publicado.
 
 ### Tutores
 - `GET /api/tutores?busca=texto` → `200 { dados: Tutor[], servidorEm }` — lista tutores ativos, ordenados por nome; `busca` filtra por nome, CPF ou e-mail.
@@ -150,11 +151,48 @@ Base: `/api`. JSON em todas as requisições e respostas. Rotas, exceto `/api/he
 
 `Tutor` = `{ id, nome, cpf, telefone, email, cep, logradouro, numero, complemento, bairro, cidade, uf, criadoEm, atualizadoEm, excluidoEm }`. CPF, telefone e CEP trafegam **só com dígitos**; a máscara é responsabilidade do app.
 
+### Pets e veterinários
+
+| Método e rota | Acesso e comportamento |
+|---|---|
+| `GET /pets` | Ambos os perfis. Filtros `busca`, `especie`, `tutorId` |
+| `GET /pets/:id` | Ambos os perfis. Cadastro ativo |
+| `POST /pets`, `PUT /pets/:id` | Recepção. Cadastro e atualização. `PUT` usa o UUID do app para cadastrar offline |
+| `DELETE /pets/:id` | Recepção. Exclusão lógica depois de resolver consultas agendadas |
+| `GET /veterinarios`, `GET /veterinarios/:id` | Ambos os perfis. A lista aceita `busca` por nome ou CRMV |
+| `POST /veterinarios`, `PUT /veterinarios/:id` | Recepção. Cadastro e atualização |
+| `DELETE /veterinarios/:id` | Recepção. Exclusão lógica depois de resolver consultas agendadas |
+| `PUT /veterinarios/:id/vinculo` | Recepção. Vincula conta de Veterinário existente, com `email` e `crmv` |
+
+As listagens retornam `{ dados, servidorEm }` e aceitam `atualizadosDesde` para leitura incremental, incluindo exclusões lógicas. O app envia datas de nascimento no formato `AAAA-MM-DD`. CPF e CRMV têm índices únicos parciais no SQLite e no PostgreSQL.
+
+### Consultas e histórico
+
+| Método e rota | Acesso e comportamento |
+|---|---|
+| `GET /consultas` | Recepção vê a agenda geral. Veterinário vê a agenda do cadastro vinculado à sua conta. Aceita `status`, `veterinarioId`, `de`, `ate` ou `atualizadosDesde` |
+| `GET /consultas/:id` | Recepção ou veterinário responsável |
+| `POST /consultas`, `PUT /consultas/:id` | Recepção. Agendamento com `petId`, `veterinarioId`, `dataHora`, `duracaoMinutos` e `motivo`. `PUT` repetido com o mesmo UUID e conteúdo devolve a consulta existente |
+| `PUT /consultas/:id/cancelar` | Recepção. Exige `motivoCancelamento` |
+| `PUT /consultas/:id/realizar` | Veterinário responsável. Exige `diagnostico` e `tratamento` |
+| `GET /pets/:id/historico` | Ambos os perfis. Consultas realizadas daquele pet, preservadas após exclusão lógica |
+| `GET /pets/historico` | Ambos os perfis. Histórico incremental de consultas realizadas |
+
+As datas trafegam em ISO 8601 com fuso e são apresentadas no horário `America/Sao_Paulo`. O servidor serializa a reserva do horário por veterinário dentro da transação. O limite `ate` da rota é exclusivo. Reenviar o mesmo encerramento é idempotente. Após o encerramento, transições diferentes retornam `CONSULTA_ENCERRADA`.
+
 ## 6. Sincronização (app ↔ API)
+
+Cada conta tem seu banco SQLite. O app usa revisão local para proteger uma edição nova enquanto uma versão anterior é enviada. O banco de versão anterior é importado ao restaurar a sessão que já estava no aparelho. Em um aparelho atualizado sem sessão restaurável, o banco antigo permanece fora da nova conta.
+
+O envio é ordenado por dependência: cadastros de tutor e veterinário, pets, consultas, exclusão de pets e veterinários e, por fim, exclusão de tutor. A conta veterinária envia somente os atendimentos da própria fila. O recebimento incremental passa por tutores, pets, veterinários, consultas e histórico. Cada coleção tem um cursor próprio.
+
+Um agendamento offline aguarda confirmação da API. Em caso de conflito, a consulta permanece com os campos preenchidos e uma mensagem para escolher outro horário. O histórico local inclui os atendimentos confirmados na última sincronização. O vínculo de novas contas exige rede.
+
+O fluxo de tutores segue o contrato original:
 
 1. Toda gravação no app vai primeiro para o SQLite local, com `sync_status = 'pendente'` e `sync_operacao = 'upsert'` ou `'delete'`.
 2. Quando há conexão (ao abrir o app, ao voltar a conexão, ao puxar a lista para atualizar, após cada gravação e no botão "Sincronizar agora"):
-   1. **Envio**: para cada registro pendente, `PUT /api/tutores/:id` (upsert) ou `DELETE /api/tutores/:id`. Sucesso → `sincronizado` (exclusão: remove localmente; `404` na exclusão também conta como sucesso). Erro de regra (4xx, exceto 401 e 403) → `sync_status = 'erro'` e `sync_erro` com a mensagem da API, exibida na tela. `403` (perfil sem permissão, ex.: veterinário usando o aparelho) → o envio para e tudo continua pendente até alguém da Recepção entrar. `5xx` → o registro continua pendente e os demais seguem. Erro de rede ou `401` → a sincronização para e tudo continua pendente. O app usa apenas `PUT` (upsert) para incluir e alterar; o `POST` fica disponível para outros clientes.
+   1. **Envio**: a Recepção usa `PUT` ou `DELETE` por UUID. Sucesso confirma o registro e `404` confirma uma exclusão. Uma recusa de domínio deixa a mensagem no registro. Falha de rede, sessão expirada ou erro temporário preserva a fila no aparelho.
    2. **Recebimento**: `GET /api/tutores?atualizadosDesde=<ultimaSincronizacao>`; aplica no SQLite os registros que não estão pendentes localmente (excluídos no servidor são removidos). Guarda `servidorEm` como nova `ultimaSincronizacao`.
 3. Registros em `erro` não são reenviados automaticamente nem sobrescritos pelo servidor; voltam a `pendente` quando o usuário corrige e salva de novo. Se a exclusão for recusada (ex.: `TUTOR_COM_PETS`), o registro volta a aparecer como `sincronizado` (igual ao servidor) e o app mostra um alerta com o motivo.
 4. Conflitos: vale a última gravação enviada (*last write wins*). Limitação documentada.

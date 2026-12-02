@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: petcare
+      POSTGRES_USER: petcare
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?configure POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "petcare", "-d", "petcare"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  migracao:
+    build: ../api
+    image: petcare-api:deploy
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?configure DATABASE_URL}
+    command: ["npm", "run", "db:deploy:postgres"]
+  api:
+    image: petcare-api:deploy
+    build: ../api
+    restart: unless-stopped
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?configure DATABASE_URL}
+      JWT_SECRET: ${JWT_SECRET:?configure JWT_SECRET}
+      TRUST_PROXY_HOPS: "1"
+    expose: ["3333"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3333/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      PETCARE_DOMINIO: ${PETCARE_DOMINIO:?configure PETCARE_DOMINIO}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+volumes:
+  postgres:
+  caddy:

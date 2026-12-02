@@ -4,14 +4,17 @@
   "description": "API REST do PetCare (Controllers e Models do MVC)",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "node_modules/.bin/tsx watch src/server.ts",
-    "build": "node_modules/.bin/tsc",
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
     "start": "node dist/server.js",
-    "typecheck": "node_modules/.bin/tsc --noEmit",
-    "test": "node_modules/.bin/vitest run",
-    "db:migrate": "node_modules/.bin/prisma migrate dev",
-    "db:seed": "node_modules/.bin/prisma db seed",
-    "db:reset": "node_modules/.bin/prisma migrate reset --force"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:deploy:postgres": "prisma migrate deploy --schema prisma/postgresql/schema.prisma",
+    "db:bootstrap": "tsx scripts/bootstrap.ts",
+    "db:seed": "prisma db seed",
+    "db:reset": "prisma migrate reset --force"
   },
   "author": "",
   "license": "UNLICENSED",
@@ -22,6 +25,7 @@
     "cors": "^2.8.6",
     "dotenv": "^18.0.4",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.5",
     "jsonwebtoken": "^9.0.3",
     "zod": "^4.6.5"
   },
@@ -34,6 +38,9 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.0.2"
+  },
+  "overrides": {
+    "@prisma/config": { "deepmerge-ts": "8.0.2", "effect": "3.22.6" }
   },
   "private": true,
   "prisma": {

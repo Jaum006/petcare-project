@@ -10,23 +10,31 @@ import { Cartao } from '@/components/Cartao';
 import { EstadoVazio } from '@/components/EstadoVazio';
 import { Icone } from '@/components/Icone';
 import { LinhaInfo } from '@/components/LinhaInfo';
+import { LinhaClinica } from '@/components/ClinicaUI';
 import { Tela } from '@/components/Tela';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSincronizacao } from '@/contexts/SyncContext';
 import { useOnline } from '@/hooks/useOnline';
 import { useTutor } from '@/hooks/useTutores';
+import { useRegistrosClinica } from '@/hooks/useClinica';
 import { excluirTutor } from '@/services/tutorService';
-import { cores, espacamento, fontes, raios } from '@/theme';
+import { mensagemDeErro } from '@/services/api';
+import { ESPECIES } from '@/types/clinica';
+import { espacamento, fontes, raios, useTema, type Cores } from '@/theme';
 import { formatarCep, formatarCpf, formatarDataHora, formatarTelefone } from '@/validation/mascaras';
 
 const NAO_INFORMADO = 'Não informado';
 
 export default function TelaDetalheTutor() {
+  const { cores } = useTema();
+  const styles = criarEstilos(cores);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { usuario } = useAuth();
   const { sincronizar } = useSincronizacao();
   const online = useOnline();
   const { tutor, carregando } = useTutor(id);
+  const { registros: pets } = useRegistrosClinica('pets');
+  const vinculados = pets.filter((pet) => pet.tutorId === id);
   const [excluindo, setExcluindo] = useState(false);
 
   // RN03: somente a Recepção pode alterar e excluir tutores.
@@ -72,6 +80,8 @@ export default function TelaDetalheTutor() {
       if (!recusada) {
         router.back();
       }
+    } catch (erro) {
+      Alert.alert('Exclusão não realizada', mensagemDeErro(erro));
     } finally {
       setExcluindo(false);
     }
@@ -91,7 +101,7 @@ export default function TelaDetalheTutor() {
       <ScrollView contentContainerStyle={styles.conteudo}>
         <View style={styles.cabecalho}>
           <View style={styles.avatar}>
-            <Icone name="person" size={32} color={cores.primaria} />
+            <Icone name="person" size={32} color={cores.primariaTexto} />
           </View>
           <View style={styles.nomeEStatus}>
             <Text style={styles.nome} accessibilityRole="header">
@@ -136,6 +146,12 @@ export default function TelaDetalheTutor() {
           <LinhaInfo rotulo="Última alteração" valor={formatarDataHora(tutor.atualizadoEm)} />
         </Cartao>
 
+        <Cartao titulo="Pets vinculados">
+          {vinculados.length === 0 && <LinhaInfo rotulo="Pets" valor="Nenhum pet vinculado" />}
+          {vinculados.map((pet) => <LinhaClinica key={pet.id} nome={pet.nome} legenda={ESPECIES[pet.especie]}
+            aoPressionar={() => router.push({ pathname: '/pets', params: { pet: pet.id } })} />)}
+        </Cartao>
+
         {podeAlterar && (
           <View style={styles.acoes}>
             <Botao
@@ -144,14 +160,11 @@ export default function TelaDetalheTutor() {
               aoPressionar={() => router.push({ pathname: '/tutores/editar/[id]', params: { id: tutor.id } })}
               desabilitado={excluindo}
             />
-            <Botao
-              titulo={excluindo ? 'Excluindo...' : 'Excluir'}
-              variante="perigo"
-              icone="trash-outline"
-              carregando={excluindo}
-              aoPressionar={() => confirmarExclusao(tutor.id, tutor.nome)}
-              dicaAcessibilidade="Pede confirmação antes de excluir o tutor"
-            />
+            {vinculados.length > 0
+              ? <Aviso tipo="info" mensagem="Tutores com pets vinculados não podem ser excluídos." />
+              : <Botao titulo={excluindo ? 'Excluindo...' : 'Excluir'} variante="perigo" icone="trash-outline"
+                  carregando={excluindo} aoPressionar={() => confirmarExclusao(tutor.id, tutor.nome)}
+                  dicaAcessibilidade="Pede confirmação antes de excluir o tutor" />}
           </View>
         )}
       </ScrollView>
@@ -159,34 +172,36 @@ export default function TelaDetalheTutor() {
   );
 }
 
-const styles = StyleSheet.create({
-  conteudo: {
-    padding: espacamento.md,
-    paddingBottom: espacamento.xl,
-  },
-  cabecalho: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espacamento.md,
-    marginBottom: espacamento.md,
-  },
-  avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: raios.redondo,
-    backgroundColor: cores.primariaClara,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nomeEStatus: {
-    flex: 1,
-  },
-  nome: {
-    fontSize: fontes.grande,
-    fontWeight: '700',
-    color: cores.texto,
-  },
-  acoes: {
-    gap: espacamento.sm,
-  },
-});
+function criarEstilos(cores: Cores) {
+  return StyleSheet.create({
+    conteudo: {
+      padding: espacamento.md,
+      paddingBottom: espacamento.xl,
+    },
+    cabecalho: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: espacamento.md,
+      marginBottom: espacamento.md,
+    },
+    avatar: {
+      width: 64,
+      height: 64,
+      borderRadius: raios.redondo,
+      backgroundColor: cores.primariaClara,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    nomeEStatus: {
+      flex: 1,
+    },
+    nome: {
+      fontSize: fontes.grande,
+      fontWeight: '700',
+      color: cores.texto,
+    },
+    acoes: {
+      gap: espacamento.sm,
+    },
+  });
+}

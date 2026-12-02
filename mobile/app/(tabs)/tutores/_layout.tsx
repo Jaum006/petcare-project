@@ -1,9 +1,10 @@
 import { Stack } from 'expo-router';
 
-import { cores, opcoesCabecalho } from '@/theme';
+import { useTema } from '@/theme';
 
 /** Pilha de telas da aba Tutores: lista → detalhe → formulário. */
 export default function LayoutTutores() {
+  const { cores, opcoesCabecalho } = useTema();
   return (
     <Stack screenOptions={{ ...opcoesCabecalho, contentStyle: { backgroundColor: cores.fundoSecundario } }}>
       <Stack.Screen name="index" options={{ title: 'Tutores' }} />

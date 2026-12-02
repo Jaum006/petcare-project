@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -11,11 +10,13 @@ import { Icone } from '@/components/Icone';
 import { useAuth } from '@/contexts/AuthContext';
 import { useOnline } from '@/hooks/useOnline';
 import { mensagemDeErro } from '@/services/api';
-import { cores, espacamento, fontes, raios } from '@/theme';
+import { espacamento, fontes, raios, useTema, type Cores } from '@/theme';
 import { loginSchema, type FormularioLogin } from '@/validation/authSchemas';
 import { errosPorCampo, type ErrosDeCampo } from '@/validation/erros';
 
 export default function TelaLogin() {
+  const { cores, escuro } = useTema();
+  const styles = criarEstilos(cores);
   const { entrar, aviso } = useAuth();
   const online = useOnline();
   const [valores, setValores] = useState<FormularioLogin>({ email: '', senha: '' });
@@ -52,7 +53,7 @@ export default function TelaLogin() {
 
   return (
     <SafeAreaView style={styles.tela}>
-      <StatusBar style="dark" />
+      <StatusBar style={escuro ? 'light' : 'dark'} />
       <KeyboardAvoidingView style={styles.tela} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.conteudo} keyboardShouldPersistTaps="handled">
           <View style={styles.marca}>
@@ -104,62 +105,45 @@ export default function TelaLogin() {
             aoPressionar={aoPressionarEntrar}
           />
 
-          <View style={styles.rodape}>
-            <Text style={styles.textoRodape}>Ainda não tem conta?</Text>
-            <Botao
-              titulo="Criar conta"
-              variante="secundario"
-              icone="person-add-outline"
-              aoPressionar={() => router.push('/cadastro')}
-              dicaAcessibilidade="Abre o formulário de cadastro de usuário"
-            />
-          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  tela: {
-    flex: 1,
-    backgroundColor: cores.fundo,
-  },
-  conteudo: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: espacamento.lg,
-  },
-  marca: {
-    alignItems: 'center',
-    marginBottom: espacamento.xl,
-    gap: espacamento.sm,
-  },
-  logo: {
-    width: 88,
-    height: 88,
-    borderRadius: raios.redondo,
-    backgroundColor: cores.primaria,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titulo: {
-    fontSize: fontes.titulo,
-    fontWeight: '800',
-    color: cores.primaria,
-  },
-  subtitulo: {
-    fontSize: fontes.normal,
-    color: cores.textoSecundario,
-    textAlign: 'center',
-  },
-  rodape: {
-    marginTop: espacamento.xl,
-    gap: espacamento.sm,
-  },
-  textoRodape: {
-    textAlign: 'center',
-    fontSize: fontes.normal,
-    color: cores.textoSecundario,
-  },
-});
+function criarEstilos(cores: Cores) {
+  return StyleSheet.create({
+    tela: {
+      flex: 1,
+      backgroundColor: cores.fundo,
+    },
+    conteudo: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      padding: espacamento.lg,
+    },
+    marca: {
+      alignItems: 'center',
+      marginBottom: espacamento.xl,
+      gap: espacamento.sm,
+    },
+    logo: {
+      width: 88,
+      height: 88,
+      borderRadius: raios.redondo,
+      backgroundColor: cores.primaria,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    titulo: {
+      fontSize: fontes.titulo,
+      fontWeight: '800',
+      color: cores.primaria,
+    },
+    subtitulo: {
+      fontSize: fontes.normal,
+      color: cores.textoSecundario,
+      textAlign: 'center',
+    },
+  });
+}

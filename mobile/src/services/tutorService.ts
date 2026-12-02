@@ -1,4 +1,5 @@
 import * as tutorRepository from '@/repositories/tutorRepository';
+import { listarRegistros } from '@/repositories/clinicaRepository';
 import { errosPorCampo, type ErrosDeCampo } from '@/validation/erros';
 import { tutorSchema, type DadosFormularioTutor } from '@/validation/tutorSchema';
 
@@ -26,5 +27,7 @@ export async function salvarTutor(valores: DadosFormularioTutor, idExistente?: s
 
 /** Marca o tutor para exclusão. A API confirma (ou recusa) a exclusão na sincronização. */
 export async function excluirTutor(id: string): Promise<void> {
+  const pets = await listarRegistros('pets');
+  if (pets.some((pet) => pet.tutorId === id)) throw new Error('O tutor ainda tem pets vinculados.');
   await tutorRepository.marcarParaExclusao(id);
 }
