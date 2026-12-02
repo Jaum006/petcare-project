@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
-import { cores, espacamento, fontes, raios, TAMANHO_MINIMO_TOQUE } from '@/theme';
+import { espacamento, fontes, raios, TAMANHO_MINIMO_TOQUE, useTema, type Cores } from '@/theme';
 
 interface CampoTextoProps extends Omit<TextInputProps, 'value' | 'onChangeText' | 'style'> {
   rotulo: string;
@@ -27,6 +27,8 @@ export function CampoTexto({
   editable = true,
   ...propsDoInput
 }: CampoTextoProps) {
+  const { cores } = useTema();
+  const styles = criarEstilos(cores);
   const [focado, setFocado] = useState(false);
 
   const rotuloAcessivel = obrigatorio ? `${rotulo}, obrigatório` : rotulo;
@@ -69,56 +71,58 @@ export function CampoTexto({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    marginBottom: espacamento.md,
-  },
-  rotulo: {
-    fontSize: fontes.normal,
-    fontWeight: '600',
-    color: cores.texto,
-    marginBottom: espacamento.xs,
-  },
-  asterisco: {
-    color: cores.perigoTexto,
-  },
-  linha: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espacamento.sm,
-  },
-  entrada: {
-    flex: 1,
-    minHeight: TAMANHO_MINIMO_TOQUE,
-    borderWidth: 1,
-    borderColor: cores.bordaForte,
-    borderRadius: raios.sm,
-    paddingHorizontal: espacamento.md,
-    fontSize: fontes.normal,
-    color: cores.texto,
-    backgroundColor: cores.branco,
-  },
-  entradaFocada: {
-    borderColor: cores.primaria,
-    borderWidth: 2,
-  },
-  entradaComErro: {
-    borderColor: cores.perigo,
-    borderWidth: 2,
-  },
-  entradaDesabilitada: {
-    backgroundColor: cores.fundoSecundario,
-    color: cores.textoSecundario,
-  },
-  erro: {
-    marginTop: espacamento.xs,
-    color: cores.perigoTexto,
-    fontSize: fontes.pequena,
-    fontWeight: '600',
-  },
-  dica: {
-    marginTop: espacamento.xs,
-    color: cores.textoSecundario,
-    fontSize: fontes.pequena,
-  },
-});
+function criarEstilos(cores: Cores) {
+  return StyleSheet.create({
+    container: {
+      marginBottom: espacamento.md,
+    },
+    rotulo: {
+      fontSize: fontes.normal,
+      fontWeight: '600',
+      color: cores.texto,
+      marginBottom: espacamento.xs,
+    },
+    asterisco: {
+      color: cores.perigoTexto,
+    },
+    linha: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: espacamento.sm,
+    },
+    entrada: {
+      flex: 1,
+      minHeight: TAMANHO_MINIMO_TOQUE,
+      borderWidth: 1,
+      borderColor: cores.bordaForte,
+      borderRadius: raios.sm,
+      paddingHorizontal: espacamento.md,
+      fontSize: fontes.normal,
+      color: cores.texto,
+      backgroundColor: cores.fundo,
+    },
+    entradaFocada: {
+      borderColor: cores.primaria,
+      borderWidth: 2,
+    },
+    entradaComErro: {
+      borderColor: cores.perigo,
+      borderWidth: 2,
+    },
+    entradaDesabilitada: {
+      backgroundColor: cores.fundoSecundario,
+      color: cores.textoSecundario,
+    },
+    erro: {
+      marginTop: espacamento.xs,
+      color: cores.perigoTexto,
+      fontSize: fontes.pequena,
+      fontWeight: '600',
+    },
+    dica: {
+      marginTop: espacamento.xs,
+      color: cores.textoSecundario,
+      fontSize: fontes.pequena,
+    },
+  });
+}

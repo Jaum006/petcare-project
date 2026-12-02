@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Carregando } from '@/components/Carregando';
+import { SelecaoClinica } from '@/components/ClinicaUI';
 import { EstadoVazio } from '@/components/EstadoVazio';
 import { Icone } from '@/components/Icone';
 import { ItemTutor } from '@/components/ItemTutor';
@@ -10,18 +11,23 @@ import { Tela } from '@/components/Tela';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSincronizacao } from '@/contexts/SyncContext';
 import { useListaTutores } from '@/hooks/useTutores';
-import { cores, espacamento, fontes, raios, TAMANHO_MINIMO_TOQUE } from '@/theme';
+import { espacamento, fontes, raios, TAMANHO_MINIMO_TOQUE, useTema, type Cores } from '@/theme';
 
 function Separador() {
+  const { cores } = useTema();
+  const styles = criarEstilos(cores);
   return <View style={styles.separador} />;
 }
 
 export default function TelaListaTutores() {
+  const { cores } = useTema();
+  const styles = criarEstilos(cores);
   const { usuario } = useAuth();
   const { sincronizar } = useSincronizacao();
   const [busca, setBusca] = useState('');
   const [atualizando, setAtualizando] = useState(false);
-  const { tutores, carregando } = useListaTutores(busca);
+  const [ordem, setOrdem] = useState<'nome' | 'recentes'>('nome');
+  const { tutores, carregando } = useListaTutores(busca, ordem);
 
   // RN03: somente a Recepção pode cadastrar tutores.
   const podeCadastrar = usuario?.perfil === 'RECEPCAO';
@@ -86,6 +92,12 @@ export default function TelaListaTutores() {
         )}
       </View>
 
+      <View style={styles.ordenacao}>
+        <SelecaoClinica rotulo="Ordenar por" valor={ordem}
+          opcoes={[{ valor: 'nome', rotulo: 'Nome' }, { valor: 'recentes', rotulo: 'Mais recentes' }]}
+          aoAlterar={(valor) => { if (valor) setOrdem(valor); }} />
+      </View>
+
       <FlatList
         data={tutores}
         keyExtractor={(tutor) => tutor.id}
@@ -125,66 +137,69 @@ export default function TelaListaTutores() {
   );
 }
 
-const styles = StyleSheet.create({
-  busca: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espacamento.sm,
-    margin: espacamento.md,
-    marginBottom: espacamento.sm,
-    paddingHorizontal: espacamento.md,
-    minHeight: TAMANHO_MINIMO_TOQUE,
-    backgroundColor: cores.branco,
-    borderWidth: 1,
-    borderColor: cores.bordaForte,
-    borderRadius: raios.md,
-  },
-  campoBusca: {
-    flex: 1,
-    minHeight: TAMANHO_MINIMO_TOQUE,
-    fontSize: fontes.normal,
-    color: cores.texto,
-  },
-  limparBusca: {
-    minWidth: TAMANHO_MINIMO_TOQUE,
-    minHeight: TAMANHO_MINIMO_TOQUE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lista: {
-    flexGrow: 1,
-    padding: espacamento.md,
-    paddingTop: espacamento.sm,
-  },
-  listaComBotao: {
-    paddingBottom: 96,
-  },
-  separador: {
-    height: espacamento.sm,
-  },
-  botaoNovo: {
-    position: 'absolute',
-    right: espacamento.md,
-    bottom: espacamento.md,
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espacamento.sm,
-    paddingHorizontal: espacamento.lg,
-    borderRadius: raios.redondo,
-    backgroundColor: cores.primaria,
-    elevation: 4,
-    shadowColor: cores.texto,
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-  },
-  botaoNovoPressionado: {
-    backgroundColor: cores.primariaEscura,
-  },
-  textoBotaoNovo: {
-    color: cores.branco,
-    fontSize: fontes.normal,
-    fontWeight: '700',
-  },
-});
+function criarEstilos(cores: Cores) {
+  return StyleSheet.create({
+    ordenacao: { paddingHorizontal: espacamento.md, marginBottom: espacamento.sm },
+    busca: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: espacamento.sm,
+      margin: espacamento.md,
+      marginBottom: espacamento.sm,
+      paddingHorizontal: espacamento.md,
+      minHeight: TAMANHO_MINIMO_TOQUE,
+      backgroundColor: cores.fundo,
+      borderWidth: 1,
+      borderColor: cores.bordaForte,
+      borderRadius: raios.md,
+    },
+    campoBusca: {
+      flex: 1,
+      minHeight: TAMANHO_MINIMO_TOQUE,
+      fontSize: fontes.normal,
+      color: cores.texto,
+    },
+    limparBusca: {
+      minWidth: TAMANHO_MINIMO_TOQUE,
+      minHeight: TAMANHO_MINIMO_TOQUE,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    lista: {
+      flexGrow: 1,
+      padding: espacamento.md,
+      paddingTop: espacamento.sm,
+    },
+    listaComBotao: {
+      paddingBottom: 96,
+    },
+    separador: {
+      height: espacamento.sm,
+    },
+    botaoNovo: {
+      position: 'absolute',
+      right: espacamento.md,
+      bottom: espacamento.md,
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: espacamento.sm,
+      paddingHorizontal: espacamento.lg,
+      borderRadius: raios.redondo,
+      backgroundColor: cores.primaria,
+      elevation: 4,
+      shadowColor: cores.texto,
+      shadowOpacity: 0.2,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 3 },
+    },
+    botaoNovoPressionado: {
+      backgroundColor: cores.primariaPressionada,
+    },
+    textoBotaoNovo: {
+      color: cores.branco,
+      fontSize: fontes.normal,
+      fontWeight: '700',
+    },
+  });
+}

@@ -1,3 +1,5 @@
+import { useColorScheme } from 'react-native';
+
 /**
  * Tema visual do PetCare, baseado no protótipo do Figma
  * (https://rating-poppy-06170524.figma.site/).
@@ -6,6 +8,8 @@
  */
 export const cores = {
   primaria: '#7C3AED',
+  primariaTexto: '#5B21B6',
+  primariaPressionada: '#5B21B6',
   primariaEscura: '#5B21B6',
   primariaClara: '#EDE9FE',
   secundaria: '#0D9488',
@@ -59,3 +63,37 @@ export const opcoesCabecalho = {
   headerTintColor: cores.branco,
   headerTitleStyle: { fontWeight: '700' as const },
 };
+
+export type Cores = typeof cores;
+
+export const coresEscuras: Cores = {
+  ...cores,
+  primariaTexto: '#C4B5FD',
+  primariaEscura: '#DDD6FE',
+  primariaClara: '#342456',
+  secundaria: '#2DD4BF',
+  secundariaTexto: '#99F6E4',
+  secundariaClara: '#123E3A',
+  alertaTexto: '#FDE68A',
+  alertaClara: '#412F14',
+  perigo: '#B91C1C',
+  perigoTexto: '#FECACA',
+  perigoClara: '#462424',
+  fundo: '#151420',
+  fundoSecundario: '#1F1D2C',
+  borda: '#39354C',
+  bordaForte: '#9189A6',
+  texto: '#FAF8FF',
+  textoSecundario: '#D1CBDD',
+  textoSuave: '#B0AAC1',
+};
+
+const cabecalhoEscuro = {
+  ...opcoesCabecalho,
+  headerStyle: { backgroundColor: coresEscuras.fundo },
+};
+
+export function useTema() {
+  const escuro = useColorScheme() === 'dark';
+  return { escuro, cores: escuro ? coresEscuras : cores, opcoesCabecalho: escuro ? cabecalhoEscuro : opcoesCabecalho };
+}

@@ -1,11 +1,11 @@
 import NetInfo from '@react-native-community/netinfo';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 
 import { mensagemDeErro } from '@/services/api';
 import {
   obterResumoSincronizacao,
-  sincronizarTutores,
+  sincronizarDados,
   type ResultadoSincronizacao,
   type ResumoSincronizacao,
 } from '@/services/syncService';
@@ -18,6 +18,7 @@ interface ValorSincronizacao extends ResumoSincronizacao {
   ultimoErro: string | null;
   /** Aumenta a cada sincronização concluída; as telas usam para recarregar os dados locais. */
   versaoDados: number;
+  invalidarDados: () => void;
   /** Executa a sincronização. Devolve null se ela falhou (o motivo fica em ultimoErro). */
   sincronizar: () => Promise<ResultadoSincronizacao | null>;
 }
@@ -53,28 +54,32 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     setResumo(novoResumo);
   }, []);
 
+  const invalidarDados = useCallback(() => {
+    setVersaoDados((versao) => versao + 1);
+    void atualizarResumo().catch(() => {});
+  }, [atualizarResumo]);
+
   const sincronizar = useCallback(async () => {
+    if (!usuario) return null;
     setSincronizando(true);
     let resultado: ResultadoSincronizacao | null = null;
     try {
-      resultado = await sincronizarTutores();
+      resultado = await sincronizarDados(usuario);
       setUltimoErro(null);
       avisarExclusoesRecusadas(resultado);
     } catch (erro) {
       setUltimoErro(mensagemDeErro(erro));
     }
-    await atualizarResumo();
+    await atualizarResumo().catch(() => {});
     setVersaoDados((versao) => versao + 1);
     setSincronizando(false);
     return resultado;
-  }, [atualizarResumo]);
+  }, [atualizarResumo, usuario]);
 
   // Gatilhos automáticos: ao entrar no app (abertura ou login) e quando a conexão volta.
   // O NetInfo chama a função logo após a inscrição (com o estado atual) e depois a cada mudança.
   useEffect(() => {
-    if (!idUsuario) {
-      return;
-    }
+    if (!idUsuario) return;
 
     let estavaConectado: boolean | null = null;
     const pararDeOuvir = NetInfo.addEventListener((estado) => {
@@ -85,16 +90,19 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         sincronizar();
       } else if (primeiraChamada) {
         // Abriu o app sem conexão: só mostra quantos registros estão pendentes.
-        atualizarResumo();
+        atualizarResumo().catch(() => {});
       }
       estavaConectado = conectado;
     });
-    return pararDeOuvir;
+    const retomada = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active' && estavaConectado !== false) void sincronizar();
+    });
+    return () => { pararDeOuvir(); retomada.remove(); };
   }, [idUsuario, sincronizar, atualizarResumo]);
 
   const valor = useMemo(
-    () => ({ ...resumo, sincronizando, ultimoErro, versaoDados, sincronizar }),
-    [resumo, sincronizando, ultimoErro, versaoDados, sincronizar],
+    () => ({ ...resumo, sincronizando, ultimoErro, versaoDados, sincronizar, invalidarDados }),
+    [resumo, sincronizando, ultimoErro, versaoDados, sincronizar, invalidarDados],
   );
 
   return <SyncContext.Provider value={valor}>{children}</SyncContext.Provider>;

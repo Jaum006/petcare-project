@@ -6,7 +6,11 @@ import {
   salvarMetadado,
 } from '@/repositories/syncMetadadosRepository';
 import * as tutorRepository from '@/repositories/tutorRepository';
-import type { SyncOperacao, Tutor, TutorLocal } from '@/types/tutor';
+import type { Tutor, TutorLocal } from '@/types/tutor';
+import type { OperacaoClinica } from '@/types/clinica';
+import type { Usuario } from '@/types/usuario';
+import { contarOperacoes } from '@/repositories/clinicaRepository';
+import { enviarClinica, receberClinica } from './syncClinica';
 
 import { ApiError, ErroDeRede, requisicao } from './api';
 
@@ -20,7 +24,7 @@ import { ApiError, ErroDeRede, requisicao } from './api';
 export interface RecusaSincronizacao {
   id: string;
   nome: string;
-  operacao: SyncOperacao | null;
+  operacao: OperacaoClinica | null;
   mensagem: string;
 }
 
@@ -89,14 +93,15 @@ async function excluirNaApi(id: string): Promise<void> {
   }
 }
 
-async function enviarPendentes(resultado: ResultadoSincronizacao): Promise<void> {
+async function enviarPendentes(resultado: ResultadoSincronizacao, excluir: boolean): Promise<void> {
   const pendentes = await tutorRepository.listarPendentes();
 
   for (const tutor of pendentes) {
+    if ((tutor.syncOperacao === 'delete') !== excluir) continue;
     try {
       if (tutor.syncOperacao === 'delete') {
         await excluirNaApi(tutor.id);
-        await tutorRepository.removerDefinitivamente(tutor.id);
+        await tutorRepository.removerDefinitivamente(tutor.id, tutor.atualizadoEm);
       } else {
         await requisicao<Tutor>(`/tutores/${tutor.id}`, { metodo: 'PUT', corpo: corpoParaApi(tutor) });
         await tutorRepository.marcarSincronizado(tutor.id, tutor.atualizadoEm);
@@ -109,7 +114,7 @@ async function enviarPendentes(resultado: ResultadoSincronizacao): Promise<void>
         return;
       }
       // Falha do servidor neste registro: ele continua pendente e os demais seguem sendo enviados.
-      if (erro instanceof ApiError && erro.status >= 500) {
+      if (erro instanceof ApiError && (erro.status >= 500 || erro.status === 429)) {
         continue;
       }
       // Erro de rede ou sessão expirada: interrompe a sincronização; tudo continua pendente.
@@ -129,7 +134,8 @@ async function enviarPendentes(resultado: ResultadoSincronizacao): Promise<void>
 }
 
 async function receberAlteracoes(resultado: ResultadoSincronizacao): Promise<void> {
-  const desde = (await obterMetadado(CHAVE_ULTIMA_SINCRONIZACAO_TUTORES)) ?? DATA_INICIAL;
+  const anterior = (await obterMetadado(CHAVE_ULTIMA_SINCRONIZACAO_TUTORES)) ?? DATA_INICIAL;
+  const desde = new Date(Math.max(0, Date.parse(anterior) - 10_000)).toISOString();
   const resposta = await requisicao<RespostaListaTutores>(
     `/tutores?atualizadosDesde=${encodeURIComponent(desde)}`,
   );
@@ -138,23 +144,26 @@ async function receberAlteracoes(resultado: ResultadoSincronizacao): Promise<voi
   resultado.recebidos += resposta.dados.length;
 }
 
-async function executarUmaVez(resultado: ResultadoSincronizacao): Promise<void> {
+async function executarUmaVez(usuario: Usuario, resultado: ResultadoSincronizacao): Promise<void> {
   const conexao = await NetInfo.fetch();
   if (conexao.isConnected === false) {
     throw new ErroDeRede('Sem conexão. As alterações serão enviadas quando a conexão voltar.');
   }
-  await enviarPendentes(resultado);
+  if (usuario.perfil === 'RECEPCAO') await enviarPendentes(resultado, false);
+  await enviarClinica(usuario, resultado);
+  if (usuario.perfil === 'RECEPCAO') await enviarPendentes(resultado, true);
   await receberAlteracoes(resultado);
+  await receberClinica(usuario, resultado);
 }
 
 let sincronizacaoEmAndamento: Promise<ResultadoSincronizacao> | null = null;
 let repetirAoTerminar = false;
 
-async function executarEnquantoHouverPedidos(): Promise<ResultadoSincronizacao> {
+async function executarEnquantoHouverPedidos(usuario: Usuario): Promise<ResultadoSincronizacao> {
   const resultado: ResultadoSincronizacao = { enviados: 0, recebidos: 0, recusados: [] };
   do {
     repetirAoTerminar = false;
-    await executarUmaVez(resultado);
+    await executarUmaVez(usuario, resultado);
   } while (repetirAoTerminar);
   return resultado;
 }
@@ -163,22 +172,29 @@ async function executarEnquantoHouverPedidos(): Promise<ResultadoSincronizacao> 
  * Inicia a sincronização. Nunca roda duas ao mesmo tempo: se já houver uma em andamento,
  * marcamos que é preciso repetir (para enviar o que foi gravado agora) e devolvemos a mesma promessa.
  */
-export function sincronizarTutores(): Promise<ResultadoSincronizacao> {
+export function sincronizarDados(usuario: Usuario): Promise<ResultadoSincronizacao> {
   if (sincronizacaoEmAndamento) {
     repetirAoTerminar = true;
     return sincronizacaoEmAndamento;
   }
-  sincronizacaoEmAndamento = executarEnquantoHouverPedidos().finally(() => {
+  sincronizacaoEmAndamento = executarEnquantoHouverPedidos(usuario).finally(() => {
     sincronizacaoEmAndamento = null;
   });
   return sincronizacaoEmAndamento;
 }
 
+export async function aguardarSincronizacao(): Promise<void> {
+  repetirAoTerminar = false;
+  await sincronizacaoEmAndamento?.catch(() => {});
+}
+
 export async function obterResumoSincronizacao(): Promise<ResumoSincronizacao> {
-  const [pendentes, comErro, ultimaSincronizacao] = await Promise.all([
+  const [tutoresPendentes, tutoresComErro, ultimaSincronizacao, clinicaPendente, clinicaComErro] = await Promise.all([
     tutorRepository.contarPorStatusSync('pendente'),
     tutorRepository.contarPorStatusSync('erro'),
     obterMetadado(CHAVE_ULTIMA_SINCRONIZACAO_TUTORES),
+    contarOperacoes('pendente'),
+    contarOperacoes('erro'),
   ]);
-  return { pendentes, comErro, ultimaSincronizacao };
+  return { pendentes: tutoresPendentes + clinicaPendente, comErro: tutoresComErro + clinicaComErro, ultimaSincronizacao };
 }

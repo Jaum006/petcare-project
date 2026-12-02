@@ -1,64 +1,64 @@
 # PetCare
 
-Aplicativo móvel de gestão para pet shops e clínicas veterinárias de pequeno e médio porte: cadastro de tutores e pets, agenda de consultas, histórico de atendimentos e visão geral do dia. Projeto Integrador — ADS PUC Goiás, 2026/2.
+Aplicativo móvel de gestão para pet shops e clínicas veterinárias de pequeno e médio porte. Projeto Integrador de ADS, PUC Goiás, 2026/2.
 
-Protótipo navegável (Figma): https://rating-poppy-06170524.figma.site/
+[Protótipo no Figma](https://rating-poppy-06170524.figma.site/) · [Documento de projeto](docs/documento-projeto.md) · [Backlog](docs/backlog.csv)
+
+## Funcionalidades
+
+- A Recepção gerencia tutores, pets, fotos e veterinários, cria contas da equipe e agenda ou cancela consultas.
+- O Veterinário consulta tutores e pets, acompanha sua agenda e registra diagnóstico e tratamento. O histórico fica disponível no cadastro do pet.
+- As alterações de atendimento e cadastro ficam no SQLite quando a conexão cai. O app sinaliza pendências e indica os conflitos que precisam de correção.
+- O início mostra indicadores, próximas consultas e, para a Recepção, pets recentes e consultas do dia por status.
 
 ## Arquitetura
 
-MVC com front-end e API separados:
-
-| Camada | Onde | Tecnologia |
+| Camada | Pasta | Tecnologia |
 |---|---|---|
-| View | [`mobile/`](mobile/) — aplicativo | React Native + Expo + TypeScript, SQLite local (funciona offline) |
-| Controller + Model | [`api/`](api/) — API REST | Node.js + Express + Prisma + Zod, JWT |
-| Banco | `api/prisma` | SQLite (desenvolvimento) · PostgreSQL (produção) |
+| aplicativo | [`mobile/`](mobile/) | React Native, Expo SDK 57, TypeScript, SQLite e SecureStore |
+| API | [`api/`](api/) | Express, Prisma, Zod e JWT |
+| bancos | [`api/prisma/`](api/prisma/) | SQLite em desenvolvimento e PostgreSQL em produção |
+| publicação | [`deploy/`](deploy/) | Docker Compose e Caddy com HTTPS |
 
-Modelo de dados, regras de negócio, contrato da API e sincronização: [`docs/especificacao-tecnica.md`](docs/especificacao-tecnica.md).
+Veja a [especificação técnica](docs/especificacao-tecnica.md) para as regras, rotas e detalhes de sincronização.
 
 ## Como rodar
 
-Pré-requisitos: Node.js 20+ no computador e o app **Expo Go** no celular (Android). Computador e celular na mesma rede Wi-Fi.
+Use Node.js 24, npm e Expo Go compatível com o SDK 57 ou uma compilação instalada do app. Para teste por rede local, conecte o celular e o computador à mesma rede.
 
-1. **API** — veja [`api/README.md`](api/README.md):
+1. Em `api/`, instale as dependências, copie `.env.example` para `.env` em uma instalação nova e defina um `JWT_SECRET` aleatório. Execute:
+
    ```bash
-   cd api
-   npm install
-   cp .env.example .env
-   npm run db:migrate
+   npm ci
+   npx prisma generate
+   npm run db:deploy
+   npm run db:seed
    npm run dev
    ```
-2. **App** — veja [`mobile/README.md`](mobile/README.md):
+
+2. Em `mobile/`, copie `.env.example` para `.env` em uma instalação nova. Em `EXPO_PUBLIC_API_URL`, use a URL **Na rede local** informada pela API, incluindo `/api`. Execute:
+
    ```bash
-   cd mobile
-   npm install
-   cp .env.example .env      # coloque o endereço "Na rede local" mostrado pela API
-   npx expo start
+   npm ci
+   npm start
    ```
-   Escaneie o QR code com o Expo Go.
 
-### Credenciais de teste
+3. Abra o app e entre com uma conta de demonstração. Para verificar a conexão antes do login, abra a URL da API com `/health` no navegador do celular.
 
-| Perfil | E-mail | Senha |
+### Contas de demonstração local
+
+| Perfil | E-mail | Senha inicial |
 |---|---|---|
-| Recepção | recepcao@petcare.com | `petcare123` (definida em `SEED_SENHA_PADRAO`) |
-| Veterinário | veterinario@petcare.com | `petcare123` |
+| Recepção | recepcao@petcare.com | valor de `SEED_SENHA_PADRAO`, por padrão `petcare123` |
+| Veterinário | veterinario@petcare.com | valor de `SEED_SENHA_PADRAO`, por padrão `petcare123` |
 
-## Estado atual (Ciclo 1 — N1)
+## Qualidade e entrega
 
-- [x] Estrutura em camadas (API e app)
-- [x] Autenticação com cadastro, login e 2 perfis (Recepção e Veterinário)
-- [x] Módulo de Tutores: incluir, consultar, alterar, excluir, busca
-- [x] Persistência local (SQLite) com funcionamento offline e sincronização com a API
-- [x] Consulta de CEP (ViaCEP)
-- [x] Regras RN01 (CPF válido e único), RN02 (tutor com pets não é excluído — na API) e RN03 (permissões por perfil)
-- [ ] Pets com foto (câmera), Veterinários — Ciclo 2
-- [ ] Consultas, histórico de atendimentos, dashboard completo — Ciclo 3
-- [ ] Testes com usuários, APK, API publicada com PostgreSQL — Ciclo 4
+- [API e PostgreSQL](api/README.md)
+- [App e builds Android/iOS](mobile/README.md)
+- [Roteiro funcional, ensaio e usabilidade](docs/roteiro-testes.md)
+- [Relatório técnico e evidências de validação](docs/relatorio-tecnico.md)
 
 ## Fluxo de trabalho da equipe
 
-- `main` sempre estável; cada funcionalidade em um branch próprio: `feature/pets`, `fix/validacao-cpf`...
-- Integração por **pull request revisado por outro integrante**.
-- Mensagens de commit descritivas, no padrão `tipo: descrição` — ex.: `feat: cadastro de pets com foto`, `fix: corrige máscara de telefone`, `docs: atualiza README da API`.
-- Nunca versionar `.env`; use os arquivos `.env.example`.
+A branch de trabalho desta entrega é `main`. Ela está protegida no GitHub. Confirme as regras do repositório antes de publicar alterações. Use mensagens de commit no formato `tipo: descrição`. Commits e pushes da implementação requerem autorização. Mantenha segredos em arquivos locais ignorados ou nas variáveis do ambiente de publicação.

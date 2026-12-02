@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import type { ColorValue } from 'react-native';
 
 import type { NomeIcone } from '@/components/Icone';
-import { cores, fontes, opcoesCabecalho } from '@/theme';
+import { fontes, useTema } from '@/theme';
 
 /** Cria o ícone da aba: preenchido quando a aba está selecionada, contorno quando não está. */
 function iconeDaAba(nomeSelecionado: NomeIcone, nomeNormal: NomeIcone) {
@@ -15,14 +15,16 @@ function iconeDaAba(nomeSelecionado: NomeIcone, nomeNormal: NomeIcone) {
 }
 
 export default function LayoutAbas() {
+  const { cores, opcoesCabecalho } = useTema();
   return (
     <>
       <StatusBar style="light" />
       <Tabs
         screenOptions={{
           ...opcoesCabecalho,
-          tabBarActiveTintColor: cores.primaria,
+          tabBarActiveTintColor: cores.primariaTexto,
           tabBarInactiveTintColor: cores.textoSuave,
+          tabBarStyle: { backgroundColor: cores.fundo, borderTopColor: cores.borda },
           tabBarLabelStyle: { fontSize: fontes.pequena - 1, fontWeight: '600' },
           sceneStyle: { backgroundColor: cores.fundoSecundario },
         }}
@@ -48,7 +50,7 @@ export default function LayoutAbas() {
           name="pets"
           options={{
             title: 'Pets',
-            tabBarAccessibilityLabel: 'Pets: disponível no Ciclo 2',
+            tabBarAccessibilityLabel: 'Pets: lista e cadastro de animais',
             tabBarIcon: iconeDaAba('paw', 'paw-outline'),
           }}
         />
@@ -56,10 +58,11 @@ export default function LayoutAbas() {
           name="consultas"
           options={{
             title: 'Consultas',
-            tabBarAccessibilityLabel: 'Consultas: disponível no Ciclo 3',
+            tabBarAccessibilityLabel: 'Consultas: agenda e atendimentos',
             tabBarIcon: iconeDaAba('calendar', 'calendar-outline'),
           }}
         />
+        <Tabs.Screen name="veterinarios" options={{ href: null, title: 'Veterinários' }} />
         <Tabs.Screen
           name="mais"
           options={{

@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
-import { cores, espacamento, fontes, raios, TAMANHO_MINIMO_TOQUE } from '@/theme';
+import { espacamento, fontes, raios, TAMANHO_MINIMO_TOQUE, useTema } from '@/theme';
 
 import { Icone, type NomeIcone } from './Icone';
 
@@ -19,11 +19,6 @@ interface BotaoProps {
   dicaAcessibilidade?: string;
 }
 
-const CORES_VARIANTE: Record<VarianteBotao, { fundo: string; texto: string; borda: string }> = {
-  primario: { fundo: cores.primaria, texto: cores.branco, borda: cores.primaria },
-  secundario: { fundo: cores.branco, texto: cores.primaria, borda: cores.primaria },
-  perigo: { fundo: cores.perigo, texto: cores.branco, borda: cores.perigo },
-};
 
 export function Botao({
   titulo,
@@ -35,6 +30,12 @@ export function Botao({
   rotuloAcessibilidade,
   dicaAcessibilidade,
 }: BotaoProps) {
+  const { cores } = useTema();
+  const CORES_VARIANTE: Record<VarianteBotao, { fundo: string; texto: string; borda: string }> = {
+    primario: { fundo: cores.primaria, texto: cores.branco, borda: cores.primaria },
+    secundario: { fundo: cores.fundo, texto: cores.primariaTexto, borda: cores.primariaTexto },
+    perigo: { fundo: cores.perigo, texto: cores.branco, borda: cores.perigo },
+  };
   const inativo = desabilitado || carregando;
   const corVariante = CORES_VARIANTE[variante];
 

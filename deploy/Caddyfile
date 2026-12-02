@@ -1,0 +1,4 @@
+{$PETCARE_DOMINIO} {
+  encode zstd gzip
+  reverse_proxy api:3333
+}

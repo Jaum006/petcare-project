@@ -11,6 +11,7 @@ export interface Usuario {
 export interface Sessao {
   token: string;
   usuario: Usuario;
+  expiraEm?: string;
 }
 
 export interface DadosCadastroUsuario {
@@ -18,6 +19,8 @@ export interface DadosCadastroUsuario {
   email: string;
   senha: string;
   perfil: Perfil;
+  veterinarioId?: string;
+  crmv?: string;
 }
 
 export const NOMES_PERFIL: Record<Perfil, string> = {

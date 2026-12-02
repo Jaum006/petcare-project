@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-import type { DadosCadastroUsuario, Sessao } from '@/types/usuario';
+import type { DadosCadastroUsuario, Sessao, Usuario } from '@/types/usuario';
 
 import { ApiError, definirToken, requisicao } from './api';
 
@@ -24,7 +24,7 @@ export async function restaurarSessao(): Promise<Sessao | null> {
   }
   try {
     const sessao = JSON.parse(texto) as Sessao;
-    if (!sessao.token || !sessao.usuario) {
+    if (!sessao.token || !sessao.usuario || (sessao.expiraEm && Date.parse(sessao.expiraEm) <= Date.now())) {
       return null;
     }
     definirToken(sessao.token);
@@ -51,14 +51,9 @@ export async function entrar(email: string, senha: string): Promise<Sessao> {
   }
 }
 
-export async function cadastrar(dados: DadosCadastroUsuario): Promise<Sessao> {
-  const sessao = await requisicao<Sessao>('/auth/cadastro', {
-    metodo: 'POST',
-    corpo: dados,
-    autenticada: false,
-  });
-  await iniciarSessao(sessao);
-  return sessao;
+export async function cadastrar(dados: DadosCadastroUsuario): Promise<Usuario> {
+  const { usuario } = await requisicao<{ usuario: Usuario }>('/auth/cadastro', { metodo: 'POST', corpo: dados });
+  return usuario;
 }
 
 /** Apaga a sessão do celular. Os dados locais (tutores e pendências) são mantidos. */
